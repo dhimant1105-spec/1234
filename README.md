@@ -1,37 +1,69 @@
-# PF & ECR Automation
+# PF Automation & ECR Generator
 
-A static, browser-based PF contribution calculator and ECR text-file generator.
+A browser-only PF contribution calculator and 11-field ECR text generator. Designed for static hosting such as GitHub Pages.
 
-## Publish on GitHub Pages
-1. Create a new GitHub repository.
-2. Upload `index.html` to the repository root.
-3. Open **Settings → Pages**.
-4. Under **Build and deployment**, select **Deploy from a branch**.
-5. Select the `main` branch and `/ (root)`, then Save.
-6. Open the published Pages URL after deployment.
+## Run locally
+1. Extract the ZIP.
+2. Open `index.html` in a modern browser (Chrome, Edge, Firefox).
+3. Upload the employee master CSV, then upload the monthly wage CSV.
+4. Select the wage month under ECR Generator and download the ECR `.txt` file.
 
-## Upload formats
+No build step, server, API key, database, or login is required.
 
-### Employee master CSV
-Headers: `employee_code,employee_name,uan,sbu,pension_member`
+## GitHub Pages deployment
+1. Create a GitHub repository.
+2. Upload `index.html`, `styles.css`, `app.js`, and `README.md` to the repository root.
+3. In **Settings → Pages**, select **Deploy from a branch**.
+4. Select the `main` branch and `/ (root)`, then Save.
+5. Open the published Pages URL.
 
-### Monthly wage CSV
-Headers: `employee_code,gross_wages,pf_wages,vpf`
+## Employee master CSV template
+```csv
+employee_code,employee_name,uan,sbu,pension_member
+EMP001,Ramesh Kumar,100123456789,Ahmedabad,Yes
+```
 
-Use the Download template buttons in the website for sample files.
+- `pension_member` accepts `Yes` or `No`.
+- Uploading a master updates existing employees with matching employee codes.
+- Pension status can also be changed from the Employee Master screen.
 
-## Calculation logic implemented
-- MPF = PF wages × configured MPF rate (default 12%).
-- Pension member: EPS wages = minimum of PF wages, PF wage ceiling and EPS wage ceiling; EPS = EPS wages × configured EPS rate (default 8.33%); CPF = MPF − EPS.
-- Non-pension member: CPF = PF wages × configured CPF rate (default 12%). EPS is zero.
-- EDLI wages = minimum of PF wages and EDLI wage ceiling; EDLI charges = EDLI wages × configured EDLI rate.
-- Admin charges = PF wages × configured admin rate.
-- Employee EPF total = MPF + VPF.
-- All calculated amounts are rounded to whole rupees.
-- ECR text row order: UAN, Member Name, Gross Wages, EPF Wages, EPS Wages, EDLI Wages, EPF Contribution, EPS Contribution, EPF-EPS Difference, NCP Days, Refund of Advances. Delimiter: `#~#`.
+## Monthly wage CSV template
+```csv
+employee_code,gross_wages,pf_wages,vpf,ncp_days,refund_advances
+EMP001,25000,15000,0,0,0
+```
+Only employee codes already present in the master are imported. Unmatched rows are skipped and reported.
 
-## Important notes
-- Default admin/EDLI rates and wage ceilings are editable placeholders. Verify all applicable statutory settings before filing.
-- The app runs entirely in the browser and stores data in that browser's local storage. It does not sync between users or devices. Use Export backup regularly.
-- This is an operational calculator and file formatter, not a statutory compliance certification. Verify the generated ECR with the EPFO portal's current validation rules before upload.
-- For production use, consider adding authentication, role-based access, server-side backups and audit logs. GitHub Pages is a static hosting service and does not provide a secure database or login backend.
+## Calculation rules implemented
+All calculated values are rounded to the nearest whole rupee per employee.
+
+- **MPF** = PF wages × MPF rate (default 12%)
+- **EPS wages** = minimum of PF wages or configured EPS wage ceiling, for pension members only; otherwise 0
+- **EPS contribution** = EPS wages × EPS rate (default 8.33%), for pension members only
+- **Employer EPF / CPF** = MPF − EPS for pension members; full MPF for non-pension members
+- **Employee EPF contribution in ECR** = MPF + VPF
+- **EDLI wages** = minimum of PF wages or configured EDLI wage ceiling
+- **Admin charges** = PF wages × configured admin rate
+- **EDLI charges** = EDLI wages × configured EDLI rate
+
+Default configurable values: MPF 12%, EPS 8.33%, admin 0.5%, EDLI 0.5%, EPS ceiling ₹15,000, EDLI ceiling ₹15,000. These are editable starting values; confirm the rates and ceilings applicable to your establishment before use.
+
+## ECR file layout
+Each member line contains 11 fields separated by `#~#`:
+
+1. UAN
+2. Member Name
+3. Gross Wages
+4. EPF Wages (PF wages)
+5. EPS Wages
+6. EDLI Wages
+7. EPF Contribution (employee share = MPF + VPF)
+8. EPS Contribution (employer share)
+9. EPF–EPS Difference (employer EPF share / CPF)
+10. NCP Days
+11. Refund of Advances
+
+Admin and EDLI charges are calculated and included in the calculation report/dashboard totals. They are not included in the 11-field ECR row because the supplied ECR reference does not provide fields for these charges.
+
+## Data and privacy
+Data is stored in browser `localStorage` on the device and browser where it is entered. It is not transmitted to a server. Use **Export backup** periodically to save a JSON backup. Clearing browser site data or changing browsers/devices can remove or make this data unavailable. This tool generates files for review; it does not log in to EPFO or submit filings. Review the output and file it through the official EPFO employer portal.
