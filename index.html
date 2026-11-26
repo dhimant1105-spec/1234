@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PF & ECR Automation</title>
+<style>
+:root{--navy:#14233b;--blue:#2563eb;--bg:#f4f7fb;--ink:#172033;--muted:#667085;--line:#e5eaf2;--white:#fff;--green:#16845b;--red:#c2413b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial}
+header{background:var(--navy);color:white;padding:18px 26px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.brand{font-size:19px;font-weight:750;letter-spacing:.2px}.brand small{display:block;font-size:11px;color:#bdc9dc;font-weight:500}
+.header-actions{display:flex;gap:8px;align-items:center}.pill{border:1px solid #52627b;color:#dbeafe;border-radius:20px;padding:5px 10px;font-size:11px}
+.shell{max-width:1440px;margin:auto;padding:22px}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}
+.tab{border:0;background:#e8edf5;color:#40506a;padding:10px 15px;border-radius:9px;cursor:pointer;font-weight:650}.tab.active{background:var(--blue);color:white}
+.panel{display:none}.panel.active{display:block}.section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:4px 0 16px}
+h1{font-size:23px;margin:0 0 4px}h2{font-size:16px;margin:0 0 12px}.sub{color:var(--muted);margin:0}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}
+.card,.box{background:white;border:1px solid var(--line);border-radius:13px;padding:17px;box-shadow:0 2px 8px #1d35570a}
+.metric-label{color:var(--muted);font-size:12px}.metric{font-size:25px;font-weight:760;margin-top:5px}.metric-note{font-size:11px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:15px}.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label{display:block;font-size:12px;color:#475467;font-weight:650;margin-bottom:5px}input,select{width:100%;padding:10px 11px;border:1px solid #d6deea;border-radius:8px;background:white;color:var(--ink);font:inherit;outline:none}input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px #2563eb18}
+.field{min-width:0}.btn{border:0;border-radius:8px;padding:10px 14px;background:var(--blue);color:white;font-weight:700;cursor:pointer}.btn.secondary{background:#e9eef7;color:#27364d}.btn.danger{background:#fff0ef;color:var(--red)}.btn.green{background:var(--green)}.btn.small{padding:7px 10px;font-size:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:white}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px}th{background:#f8fafc;color:#526078;font-weight:750}tr:last-child td{border-bottom:0}.empty{text-align:center;color:var(--muted);padding:28px}
+.notice{padding:11px 13px;border-radius:9px;background:#eff6ff;color:#1e40af;font-size:12px;margin:12px 0}.warning{background:#fff7ed;color:#9a3412}.muted{color:var(--muted)}.right{text-align:right}.hidden{display:none!important}
+textarea{width:100%;min-height:180px;border:1px solid var(--line);border-radius:9px;padding:12px;font:12px/1.6 ui-monospace,monospace;resize:vertical}
+.fileinput{max-width:270px;font-size:12px}.tag{padding:3px 7px;border-radius:12px;background:#edf2ff;color:#334e9b;font-size:11px;font-weight:700}
+footer{color:var(--muted);font-size:11px;padding:25px 0;text-align:center}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.shell{padding:14px}.cards,.grid2,.formgrid{grid-template-columns:1fr}.metric{font-size:22px}header{padding:15px}}
+</style>
+</head>
+<body>
+<header><div class="brand">PF & ECR Automation<small>Monthly provident fund contribution and ECR file generator</small></div><div class="header-actions"><span class="pill">LOCAL BROWSER STORAGE</span><button class="btn secondary small" onclick="exportBackup()">Export backup</button><label class="btn secondary small" style="margin:0;cursor:pointer">Import backup<input class="hidden" type="file" accept=".json" onchange="importBackup(event)"></label></div></header>
+<main class="shell">
+<nav class="tabs">
+<button class="tab active" data-tab="dashboard">Dashboard</button><button class="tab" data-tab="employees">Employee Master</button><button class="tab" data-tab="wages">Monthly Wages</button><button class="tab" data-tab="config">Configuration</button><button class="tab" data-tab="ecr">ECR Generator</button>
+</nav>
+<section id="dashboard" class="panel active">
+<div class="section-head"><div><h1>Dashboard</h1><p class="sub">Overview of the selected wage month and contribution totals.</p></div><div class="field"><label>Wage month</label><input id="dashMonth" type="month"></div></div>
+<div class="cards">
+<div class="card"><div class="metric-label">Employees in master</div><div class="metric" id="mEmployees">0</div><div class="metric-note">Unique employee codes</div></div>
+<div class="card"><div class="metric-label">Gross wages</div><div class="metric" id="mGross">₹0</div><div class="metric-note">Selected month</div></div>
+<div class="card"><div class="metric-label">PF wages</div><div class="metric" id="mPF">₹0</div><div class="metric-note">Selected month</div></div>
+<div class="card"><div class="metric-label">Total EPF + EPS</div><div class="metric" id="mContribution">₹0</div><div class="metric-note">Employer-side MPF allocation</div></div>
+</div>
+<div class="grid2">
+<div class="box"><h2>Contribution summary</h2><div id="summary" class="muted">Upload monthly wages to see calculations.</div></div>
+<div class="box"><h2>Master status</h2><div id="masterSummary" class="muted">No employees loaded.</div></div>
+</div>
+</section>
+<section id="employees" class="panel">
+<div class="section-head"><div><h1>Employee Master</h1><p class="sub">Upload a CSV or add and edit employee records.</p></div><div class="actions"><label class="btn secondary" style="margin:0;cursor:pointer">Upload master CSV<input class="hidden" type="file" accept=".csv,.txt" onchange="uploadEmployees(event)"></label><button class="btn" onclick="showEmployeeForm()">+ Add employee</button><button class="btn secondary" onclick="downloadTemplate('employee')">Download template</button></div></div>
+<div id="employeeForm" class="box hidden" style="margin-bottom:15px"><h2 id="employeeFormTitle">Add employee</h2><div class="formgrid">
+<div><label>Employee Code</label><input id="eCode"></div><div><label>Employee Name</label><input id="eName"></div><div><label>UAN Number (12 digits)</label><input id="eUan" maxlength="12" inputmode="numeric"></div><div><label>SBU</label><input id="eSbu"></div><div><label>Pension Member</label><select id="ePension"><option value="Yes">Yes</option><option value="No">No</option></select></div>
+</div><div class="actions" style="margin-top:13px"><button class="btn" onclick="saveEmployee()">Save employee</button><button class="btn secondary" onclick="hideEmployeeForm()">Cancel</button></div></div>
+<div class="tablewrap"><table><thead><tr><th>Employee Code</th><th>Employee Name</th><th>UAN</th><th>SBU</th><th>Pension Member</th><th>Actions</th></tr></thead><tbody id="employeeRows"><tr><td colspan="6" class="empty">No employees added yet.</td></tr></tbody></table></div>
+<div class="notice">CSV columns: <b>employee_code, employee_name, uan, sbu, pension_member</b>. Pension member accepts Yes/No. Uploading an existing employee code updates that employee.</div>
+</section>
+<section id="wages" class="panel">
+<div class="section-head"><div><h1>Monthly Wage Upload</h1><p class="sub">Upload one file for each wage month. Gross wages, PF wages and VPF are required.</p></div><button class="btn secondary" onclick="downloadTemplate('wage')">Download template</button></div>
+<div class="box" style="margin-bottom:15px"><div class="formgrid"><div><label>Wage month</label><input id="wageMonth" type="month"></div><div><label>Upload wage CSV</label><input class="fileinput" id="wageFile" type="file" accept=".csv,.txt"></div><div style="display:flex;align-items:end"><button class="btn" onclick="uploadWages()">Upload and calculate</button></div></div><div class="notice">CSV columns: <b>employee_code, gross_wages, pf_wages, vpf</b>. Employee codes must exist in Employee Master. Uploading the same employee and month replaces the prior wage row.</div></div>
+<div class="tablewrap"><table><thead><tr><th>Employee Code</th><th>Name</th><th>Gross</th><th>PF Wages</th><th>VPF</th><th>MPF</th><th>EPS</th><th>CPF</th><th>EDLI Wages</th><th>EPF</th></tr></thead><tbody id="wageRows"><tr><td colspan="10" class="empty">Select a month to view uploaded wages.</td></tr></tbody></table></div>
+</section>
+<section id="config" class="panel">
+<div class="section-head"><div><h1>Calculation Configuration</h1><p class="sub">Rates and wage ceilings can be changed as per your establishment's applicable settings.</p></div></div>
+<div class="box"><h2>Contribution rates and ceilings</h2><div class="formgrid">
+<div><label>MPF rate (%)</label><input id="cMpf" type="number" step="0.01"></div><div><label>EPS rate (%)</label><input id="cEps" type="number" step="0.01"></div><div><label>CPF rate for non-pension members (%)</label><input id="cCpf" type="number" step="0.01"></div>
+<div><label>PF wage ceiling (₹)</label><input id="cPfCeil" type="number"></div><div><label>EPS wage ceiling (₹)</label><input id="cEpsCeil" type="number"></div><div><label>EDLI wage ceiling (₹)</label><input id="cEdliCeil" type="number"></div>
+<div><label>Admin charges rate (%)</label><input id="cAdmin" type="number" step="0.001"></div><div><label>EDLI rate (%)</label><input id="cEdli" type="number" step="0.001"></div>
+</div><div class="actions" style="margin-top:15px"><button class="btn" onclick="saveConfig()">Save configuration</button><button class="btn secondary" onclick="resetConfig()">Restore defaults</button></div><div class="notice warning">Default rates are editable placeholders. Confirm the applicable statutory rates, minimum charges and wage ceilings before filing. This tool does not validate statutory compliance.</div></div>
+</section>
+<section id="ecr" class="panel">
+<div class="section-head"><div><h1>ECR Generator</h1><p class="sub">Generate the 11-field, #~#-delimited text file matching the supplied ECR row structure.</p></div></div>
+<div class="box" style="margin-bottom:15px"><div class="formgrid"><div><label>Wage month</label><input id="ecrMonth" type="month"></div><div><label>NCP Days (default)</label><input id="ncpDefault" type="number" min="0" max="31" value="0"></div><div><label>Refund of Advances (default)</label><input id="refundDefault" type="number" min="0" value="0"></div></div><div class="actions" style="margin-top:14px"><button class="btn green" onclick="generateEcr()">Generate ECR</button><button class="btn secondary" onclick="downloadEcr()">Download .txt</button></div><div class="notice">Field order: UAN #~# Member Name #~# Gross Wages #~# EPF Wages #~# EPS Wages #~# EDLI Wages #~# EPF Contribution #~# EPS Contribution #~# EPF-EPS Difference #~# NCP Days #~# Refund of Advances.</div></div>
+<div class="box"><div class="section-head"><h2>Generated ECR preview</h2><span class="tag" id="ecrCount">0 records</span></div><textarea id="ecrPreview" placeholder="Your ECR rows will appear here after generation." spellcheck="false"></textarea><div class="muted" style="font-size:11px;margin-top:8px">ECR fields use whole-rupee rounding. Values are generated from the selected month's uploaded wage records.</div></div>
+</section>
+<footer>PF & ECR Automation • Data is stored in this browser only. Export regular backups before clearing browser data or changing devices.</footer>
+</main>
+<script>
+const DEFAULTS={mpf:12,eps:8.33,cpf:12,pfCeil:15000,epsCeil:15000,edliCeil:15000,admin:0.5,edli:0.5};
+let employees=JSON.parse(localStorage.getItem('pfe_employees')||'[]');
+let wages=JSON.parse(localStorage.getItem('pfe_wages')||'[]');
+let config={...DEFAULTS,...JSON.parse(localStorage.getItem('pfe_config')||'{}')};
+let ecrText='', editingCode=null;
+const $=id=>document.getElementById(id), num=v=>Math.max(0,Number(v)||0), money=v=>'₹'+Math.round(v||0).toLocaleString('en-IN');
+const round=v=>Math.round((Number(v)||0)+Number.EPSILON);
+function persist(){localStorage.setItem('pfe_employees',JSON.stringify(employees));localStorage.setItem('pfe_wages',JSON.stringify(wages));localStorage.setItem('pfe_config',JSON.stringify(config));}
+function monthNow(){return new Date().toISOString().slice(0,7)}
+['dashMonth','wageMonth','ecrMonth'].forEach(id=>$(id).value=monthNow());
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab,.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');$(b.dataset.tab).classList.add('active');renderAll()}));
+$('dashMonth').addEventListener('change',renderDashboard);$('wageMonth').addEventListener('change',renderWages);
+function calc(emp,w){
+ const pf=num(w.pf_wages), gross=num(w.gross_wages), vpf=num(w.vpf);
+ const mpf=round(pf*config.mpf/100);
+ const epsW=emp.pension_member==='Yes'?Math.min(pf,config.pfCeil,config.epsCeil):0;
+ const eps=emp.pension_member==='Yes'?round(epsW*config.eps/100):0;
+ // As specified: non-pension member CPF is PF wages multiplied by the configured CPF rate (default 12%).
+ const cpf=emp.pension_member==='Yes'?Math.max(0,mpf-eps):round(pf*config.cpf/100);
+ const edliW=Math.min(pf,config.edliCeil), edli=round(edliW*config.edli/100);
+ const admin=round(pf*config.admin/100);
+ const epf=mpf+vpf;
+ return {gross,pf,vpf,mpf,epsW:round(epsW),eps,cpf,edliW:round(edliW),edli,admin,epf};
+}
+function renderAll(){renderEmployees();renderWages();renderDashboard();loadConfig()}
+function renderEmployees(){
+ $('employeeRows').innerHTML=employees.length?employees.map(e=>`<tr><td>${esc(e.employee_code)}</td><td>${esc(e.employee_name)}</td><td>${esc(e.uan)}</td><td>${esc(e.sbu||'')}</td><td><select onchange="changePension('${jsq(e.employee_code)}',this.value)"><option ${e.pension_member==='Yes'?'selected':''}>Yes</option><option ${e.pension_member==='No'?'selected':''}>No</option></select></td><td><button class="btn secondary small" onclick="editEmployee('${jsq(e.employee_code)}')">Edit</button> <button class="btn danger small" onclick="deleteEmployee('${jsq(e.employee_code)}')">Delete</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty">No employees added yet.</td></tr>';
+}
+function renderWages(){
+ const m=$('wageMonth').value, rows=wages.filter(w=>w.month===m);
+ $('wageRows').innerHTML=rows.length?rows.map(w=>{const e=employees.find(x=>x.employee_code===w.employee_code);if(!e)return '';const c=calc(e,w);return `<tr><td>${esc(w.employee_code)}</td><td>${esc(e.employee_name)}</td><td>${money(c.gross)}</td><td>${money(c.pf)}</td><td>${money(c.vpf)}</td><td>${money(c.mpf)}</td><td>${money(c.eps)}</td><td>${money(c.cpf)}</td><td>${money(c.edliW)}</td><td>${money(c.epf)}</td></tr>`}).join('')||'<tr><td colspan="10" class="empty">No wage rows for this month.</td></tr>';
+}
+function renderDashboard(){
+ const m=$('dashMonth').value, rows=wages.filter(w=>w.month===m);let t={gross:0,pf:0,mpf:0,eps:0,cpf:0,admin:0,edli:0,epf:0};
+ rows.forEach(w=>{const e=employees.find(x=>x.employee_code===w.employee_code);if(!e)return;const c=calc(e,w);Object.keys(t).forEach(k=>t[k]+=c[k]||0)});
+ $('mEmployees').textContent=employees.length;$('mGross').textContent=money(t.gross);$('mPF').textContent=money(t.pf);$('mContribution').textContent=money(t.mpf);
+ $('summary').innerHTML=`<p>MPF: <b>${money(t.mpf)}</b></p><p>EPS contribution: <b>${money(t.eps)}</b></p><p>CPF / EPF-EPS difference: <b>${money(t.cpf)}</b></p><p>Admin charges: <b>${money(t.admin)}</b></p><p>EDLI charges: <b>${money(t.edli)}</b></p><p>Employee EPF (MPF + VPF): <b>${money(t.epf)}</b></p>`;
+ const yes=employees.filter(e=>e.pension_member==='Yes').length;$('masterSummary').innerHTML=`<p>Total employees: <b>${employees.length}</b></p><p>Pension members: <b>${yes}</b></p><p>Non-pension members: <b>${employees.length-yes}</b></p><p>Wage records for ${m||'selected month'}: <b>${rows.length}</b></p>`;
+}
+function showEmployeeForm(){editingCode=null;$('employeeFormTitle').textContent='Add employee';['eCode','eName','eUan','eSbu'].forEach(x=>$(x).value='');$('ePension').value='Yes';$('eCode').disabled=false;$('employeeForm').classList.remove('hidden')}
+function hideEmployeeForm(){$('employeeForm').classList.add('hidden')}
+function editEmployee(code){const e=employees.find(x=>x.employee_code===code);if(!e)return;editingCode=code;$('employeeFormTitle').textContent='Edit employee';$('eCode').value=e.employee_code;$('eCode').disabled=true;$('eName').value=e.employee_name;$('eUan').value=e.uan;$('eSbu').value=e.sbu||'';$('ePension').value=e.pension_member;$('employeeForm').classList.remove('hidden')}
+function saveEmployee(){const e={employee_code:$('eCode').value.trim(),employee_name:$('eName').value.trim(),uan:$('eUan').value.trim(),sbu:$('eSbu').value.trim(),pension_member:$('ePension').value};if(!e.employee_code||!e.employee_name||!/^\d{12}$/.test(e.uan)){alert('Enter employee code, name and a valid 12-digit UAN.');return}if(editingCode){employees=employees.map(x=>x.employee_code===editingCode?e:x)}else if(employees.some(x=>x.employee_code===e.employee_code)){alert('Employee code already exists. Use Edit to update it.');return}else employees.push(e);persist();hideEmployeeForm();renderAll()}
+function changePension(code,val){const e=employees.find(x=>x.employee_code===code);if(e){e.pension_member=val;persist();renderAll()}}
+function deleteEmployee(code){if(!confirm('Delete this employee master? Wage rows will remain but will not be included in calculations.'))return;employees=employees.filter(e=>e.employee_code!==code);persist();renderAll()}
+function parseCSV(text){const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>x.trim());if(!lines.length)return [];const parseLine=line=>{let out=[],cur='',q=false;for(let i=0;i<line.length;i++){let ch=line[i];if(ch==='"'&&line[i+1]==='"'){cur+='"';i++}else if(ch==='"')q=!q;else if(ch===','&&!q){out.push(cur.trim());cur=''}else cur+=ch}out.push(cur.trim());return out};const rows=lines.map(parseLine),headers=rows.shift().map(x=>x.toLowerCase().trim().replace(/[\s-]+/g,'_'));return rows.map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??''])))}
+function uploadEmployees(ev){const f=ev.target.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{let count=0,bad=[];parseCSV(reader.result).forEach(r=>{let code=r.employee_code||r.code,name=r.employee_name||r.name,uan=String(r.uan||r.uan_number||'').replace(/\D/g,''),p=(r.pension_member||r.pension||'No').toLowerCase();if(!code||!name||uan.length!==12){bad.push(code||'(blank)');return}let e={employee_code:code.trim(),employee_name:name.trim(),uan,sbu:r.sbu||'',pension_member:['yes','y','true','1'].includes(p)?'Yes':'No'};const i=employees.findIndex(x=>x.employee_code===e.employee_code);if(i>=0)employees[i]=e;else employees.push(e);count++});persist();renderAll();alert(`${count} employee records imported.${bad.length?' Skipped invalid rows: '+bad.join(', '):''}`);ev.target.value=''};reader.readAsText(f)}
+function uploadWages(){const file=$('wageFile').files[0],month=$('wageMonth').value;if(!month){alert('Select a wage month.');return}if(!file){alert('Choose a wage CSV file.');return}const reader=new FileReader();reader.onload=()=>{let count=0,missing=[];parseCSV(reader.result).forEach(r=>{const code=String(r.employee_code||r.code||'').trim();if(!employees.some(e=>e.employee_code===code)){missing.push(code||'(blank)');return}const item={month,employee_code:code,gross_wages:num(r.gross_wages||r.gross),pf_wages:num(r.pf_wages||r.pf),vpf:num(r.vpf)};const idx=wages.findIndex(x=>x.month===month&&x.employee_code===code);if(idx>=0)wages[idx]=item;else wages.push(item);count++});persist();renderAll();alert(`${count} wage records imported.${missing.length?' Unknown employee codes skipped: '+missing.join(', '):''}`);$('wageFile').value=''};reader.readAsText(file)}
+function loadConfig(){[['cMpf','mpf'],['cEps','eps'],['cCpf','cpf'],['cPfCeil','pfCeil'],['cEpsCeil','epsCeil'],['cEdliCeil','edliCeil'],['cAdmin','admin'],['cEdli','edli']].forEach(([id,k])=>$(id).value=config[k])}
+function saveConfig(){config={mpf:num($('cMpf').value),eps:num($('cEps').value),cpf:num($('cCpf').value),pfCeil:num($('cPfCeil').value),epsCeil:num($('cEpsCeil').value),edliCeil:num($('cEdliCeil').value),admin:num($('cAdmin').value),edli:num($('cEdli').value)};persist();renderAll();alert('Configuration saved.')}
+function resetConfig(){if(!confirm('Restore default rates and ceilings?'))return;config={...DEFAULTS};persist();loadConfig();renderAll()}
+function generateEcr(){const m=$('ecrMonth').value;if(!m){alert('Select a wage month.');return}const rows=wages.filter(w=>w.month===m),ncp=num($('ncpDefault').value),refund=num($('refundDefault').value);let output=[];rows.forEach(w=>{const e=employees.find(x=>x.employee_code===w.employee_code);if(!e)return;const c=calc(e,w);const fields=[e.uan,e.employee_name,c.gross,c.pf,c.epsW,c.edliW,c.epf,c.eps,c.cpf,ncp,refund];output.push(fields.join('#~#'))});ecrText=output.join('\n');$('ecrPreview').value=ecrText;$('ecrCount').textContent=output.length+' records';if(!output.length)alert('No valid wage records found for this month.')}
+function downloadEcr(){if(!$('ecrPreview').value.trim())generateEcr();if(!ecrText)return;const blob=new Blob([ecrText],{type:'text/plain;charset=utf-8'});downloadBlob(blob,`ECR_${$('ecrMonth').value}.txt`)}
+function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
+function downloadTemplate(type){let csv=type==='employee'?'employee_code,employee_name,uan,sbu,pension_member\\nEMP001,Ramesh Kumar,100123456789,ABC,Yes\\n':'employee_code,gross_wages,pf_wages,vpf\\nEMP001,25000,15000,0\\n';downloadBlob(new Blob([csv],{type:'text/csv'}),type+'_upload_template.csv')}
+function exportBackup(){const data={employees,wages,config};downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'pf_ecr_backup.json')}
+function importBackup(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.employees)||!Array.isArray(d.wages)||!d.config)throw 0;employees=d.employees;wages=d.wages;config={...DEFAULTS,...d.config};persist();renderAll();alert('Backup imported.')}catch(e){alert('Invalid backup file.')}ev.target.value=''};r.readAsText(f)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function jsq(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+renderAll();
+</script>
+</body></html>
