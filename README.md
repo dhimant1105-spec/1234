@@ -2,15 +2,14 @@
 
 A static, browser-only PF utility for GitHub Pages. No server, login, API key or build process is required.
 
-## New features in this edition
-- Monthly wage upload type selector: **Regular**, **Arrears**, **Supplement**.
-- Separate arrears input and 9-field `#~#` ECR output.
-- Draft / Filed status stored separately for each wage month and upload type.
-- Filed metadata: date of filing, date of payment, TRRN and optional challan amount paid.
-- Wage validation: negative values are rejected; for Regular and Supplement, gross wages must be greater than or equal to PF wages.
-- Exclusion CSV download for rejected rows, including employee code and reason.
-- Reports: employee-wise remittance, SBU-wise totals, TRRN-wise challan totals, and consolidated CSV export.
-- JSON backup export and import.
+## Features
+- Monthly wage upload types: **Regular**, **Arrears**, **Supplement**, with validation and exclusion CSV.
+- Employee master: add/edit individually, bulk update or remove, bulk CSV upload and download.
+- Date of birth and Superannuation (YES/NO) for each employee.
+- Superannuation check in the ECR Generator.
+- Reports: Return report, employee-wise, SBU-wise, TRRN-wise and superannuated employees.
+- Up to 50,000 employees and 50,000 rows per ECR.
+- Draft / Filed status per wage month and type; JSON backup export and import.
 
 ## Publish on GitHub Pages
 1. Extract this ZIP.
@@ -18,12 +17,23 @@ A static, browser-only PF utility for GitHub Pages. No server, login, API key or
 3. Open **Settings → Pages**.
 4. Choose **Deploy from a branch**, select `main` and `/ (root)`, then Save.
 
+## Updating an existing site
+Replace `index.html`, `styles.css`, `app.js` and `README.md` in the repository. Export a backup from the old version first. Data saved by the previous version is moved into the new storage automatically on first load when the site address is unchanged. Hard-refresh (Ctrl+F5) after publishing.
+
 ## Employee master CSV
 ```csv
-employee_code,employee_name,uan,sbu,pension_member
-EMP001,Ramesh Kumar,100123456789,Ahmedabad,Yes
+employee_code,employee_name,uan,sbu,date_of_birth,pension_member,superannuation
+EMP001,Ramesh Kumar,100123456789,Ahmedabad,15-06-1985,Yes,No
 ```
-Pension member accepts Yes/No and can be changed in the Employee Master page.
+Date of birth: `DD-MM-YYYY`, `DD/MM/YYYY`, `DD-Mon-YYYY` or `YYYY-MM-DD` (day before month). Re-uploading an existing employee code updates that employee; blank or missing columns keep the current value. Rejected rows (invalid date, duplicate UAN, UAN in scientific notation) can be downloaded.
+
+## Superannuation rule
+- An employee has reached 58 for a wage month if the 58th birthday is on or before the last day of that month (that is, before the following month, when the ECR is filed).
+- **Superannuation = YES** and age reached: EPS wages and EPS are zero, the pension amount goes to employer EPF (CPF), and reports show the remark `Superannuated`. The fixed ECR text format has no remarks field.
+- **Superannuation = YES** with no date of birth: treated as superannuated.
+- **Superannuation = YES** but not yet 58 in that wage month: pension is calculated and a warning is shown. This keeps earlier months unchanged.
+- **Superannuation = NO** but age reached: ECR download, copy and Filed status are blocked until corrected (one click marks them YES).
+- The whole birthday month is treated as superannuated; no day-wise split of EPS is made. Arrears use the month they are uploaded under. Confirm both treatments for your establishment.
 
 ## Regular / Supplement wage CSV
 ```csv
@@ -70,9 +80,10 @@ Filing status is stored separately by month and type. When status is Filed, date
 - Employee-wise contribution and charge total.
 - SBU-wise employee count and calculated remittance total.
 - TRRN-wise challan summary for Filed records with a TRRN.
-- Consolidated CSV export for the selected month and wage type filter.
+- Return report: employee count, Employee EPF, Employer EPF, EPS, admin, EDLI and total for each type and combined. Employees present in more than one type are counted once in the combined row.
+- Report download selector for the selected month and wage type filter.
 
 Employee and SBU remittance totals are calculated from contribution and charge amounts. TRRN summary uses the entered challan amount when present; otherwise it uses the calculated total for that filed month/type.
 
 ## Data storage and limitations
-Data is stored in browser `localStorage` and is not transmitted to a server. Use Export backup regularly and Import backup to restore. Clearing browser data or using another browser/device can make the data unavailable. This tool prepares local files; it does not connect to or file with EPFO. Verify all outputs and applicable filing rules before submission.
+Data is stored in the browser's IndexedDB and is not sent to a server. It exists only in that browser on that device: export backups regularly. Clearing site data removes it. Do not edit in two tabs at once. This tool prepares local files; it does not file with EPFO. Verify all outputs before submission.
