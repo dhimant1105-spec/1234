@@ -1,10 +1,14 @@
 "use strict";
-const $=id=>document.getElementById(id), LEGACY_KEY="pfEcrAutomation_v1", DB_NAME="pfEcrAutomation", STORE="kv";
+const $=id=>document.getElementById(id), LEGACY_KEY="pfEcrAutomation_v1", STORE="kv"; let DB_NAME="pfEcrAutomation";
 const MAX_EMPLOYEES=50000, PAGE_SIZE=100, PREVIEW_LINES=200, SUPER_AGE=58, TYPES=["Regular","Arrears","Supplement"];
 const defaults={mpfRate:12,epsRate:8.33,adminRate:0.5,edliRate:0.5,epsCeiling:15000,edliCeiling:15000};
 const emptyDB=()=>({employees:[],wages:{},settings:{...defaults},filing:{},rejected:{},masterRejected:[]});
 let db=emptyDB(), index=new Map(), selected=new Set(), idb=null;
 const pages={employees:1,wages:1,ecr:1,reports:1};
+const AUTH=()=>window.PF_AUTH, isSuperAdmin=()=>AUTH()?.user?.role==='superadmin', canEdit=()=>isSuperAdmin()||AUTH()?.user?.role==='admin';
+function requireEdit(){if(!canEdit()){toast('View-only access: changes are disabled for this account.');return false}return true}
+function applyFinancialYear(){const fy=AUTH()?.fy;if(!fy)return;const [start,end]=fy.split('-').map((v,i)=>i===0?Number(v):2000+Number(v));const min=`${start}-04`,max=`${end}-03`;['wageMonth','ecrMonth','reportMonth'].forEach(id=>{const el=$(id);el.min=min;el.max=max;if(el.value<min||el.value>max)el.value=min;});}
+
 
 /* ---------- Storage (IndexedDB: large enough for 50,000 employees) ---------- */
 function openIDB(){return new Promise((ok,fail)=>{const q=indexedDB.open(DB_NAME,1);q.onupgradeneeded=()=>q.result.createObjectStore(STORE);q.onsuccess=()=>ok(q.result);q.onerror=()=>fail(q.error)})}
@@ -84,10 +88,15 @@ const yn=v=>v?"Yes":"No";
 /* ---------- Navigation ---------- */
 const TITLES={dashboard:"Dashboard",employees:"Employee Master",wages:"Monthly Wages",ecr:"ECR Generator",reports:"Reports",settings:"Configuration"};
 let current="dashboard";
-function go(page){current=page;document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===page));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.page===page));$("pageTitle").textContent=TITLES[page];refresh()}
+function go(page){current=page;document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===page));document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.page===page));$("pageTitle").textContent=page==="adminConsole"?"Super Admin":TITLES[page];if(page==="adminConsole")renderAdminConsole();else refresh()}
 function refresh(){({dashboard:renderDashboard,employees:renderEmployees,wages:renderWages,ecr:renderEcr,reports:renderReports,settings:loadSettings})[current]()}
 document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>go(b.dataset.page));
 document.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>go(b.dataset.goto));
+// View-only company users may navigate and download, but cannot change records or configuration.
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.id||'';const edits=['addEmployee','bulkApply','bulkDelete','saveFiling','saveSettings','resetData','saveEmployee','markSuper'];const mutating=edits.includes(id)||b.hasAttribute('data-edit')||b.hasAttribute('data-delete')||b.id==='selectAllFiltered';if(mutating&&!requireEdit()){e.preventDefault();e.stopImmediatePropagation();}},true);
+document.addEventListener('click',e=>{if(!canEdit()&&e.target.closest('label.file-btn')){e.preventDefault();toast('View-only access: uploads are disabled.')}},true);
+document.addEventListener('change',e=>{if(!canEdit()&&e.target.matches('input[type=file]')){e.target.value='';toast('View-only access: uploads are disabled.');return}if(!canEdit()&&e.target.matches('#employeeSearch,#employeeFilter,#wageSearch'))return;if(!canEdit()&&e.target.closest('.page')&&e.target.matches('input,select,textarea')&&!['reportMonth','reportType','reportKind','ecrMonth','ecrType','wageMonth','wageType'].includes(e.target.id)){e.preventDefault();e.target.blur();toast('View-only access.');}},true);
+
 
 /* ---------- Employee master ---------- */
 const MASTER_HEAD=["employee_code","employee_name","uan","sbu","date_of_birth","pension_member","superannuation"];
@@ -253,9 +262,35 @@ $("exportBackup").onclick=()=>download("PF_Automation_Backup.json",JSON.stringif
 $("importBackup").onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.employees)||!d.wages||!d.settings)throw Error("Invalid backup");if(d.employees.length>MAX_EMPLOYEES)throw Error("Too many employees");db=normaliseDB(d);selected.clear();reindex();if(await saveAll()){refresh();toast("Backup imported")}}catch(x){toast("Invalid backup file")}ev.target.value=""};
 function renderDashboard(){const m=$("wageMonth").value,a=itemsFor(m,"Regular");$("statEmployees").textContent=db.employees.length.toLocaleString("en-IN");$("statWages").textContent=rowsFor(m,"Regular").length.toLocaleString("en-IN");$("statEmployeePF").textContent=money(a.reduce((s,x)=>s+x.c.employee,0));$("statEmployerPF").textContent=money(a.reduce((s,x)=>s+x.c.eps+x.c.cpf,0))}
 
+
+/* ---------- Browser-only multi-company administration ---------- */
+function meta(){return AUTH().meta}
+function saveMeta(){AUTH().saveMeta()}
+function renderAdminConsole(){if(!isSuperAdmin())return;const m=meta();$('companyRows').innerHTML=m.companies.map(c=>`<tr><td>${c.logo?`<img class="company-logo" src="${c.logo}">`:'—'}</td><td>${esc(c.name)}</td><td>${esc(c.code)}</td><td>${c.active?'Active':'Inactive'}</td><td><button class="btn btn-outline btn-small" data-open-company="${c.id}" ${!c.active?'disabled':''}>Open workspace</button> <button class="btn btn-outline btn-small" data-toggle-company="${c.id}">${c.active?'Deactivate':'Activate'}</button></td></tr>`).join('')||'<tr><td colspan="5">No companies created.</td></tr>';
+ $('userCompany').innerHTML=m.companies.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+ $('userRows').innerHTML='<table class="admin-table"><thead><tr><th>User</th><th>Company</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>'+m.users.filter(u=>u.role!=='superadmin').map(u=>`<tr><td>${esc(u.username)}</td><td>${esc(m.companies.find(c=>c.id===u.companyId)?.name||'')}</td><td>${u.role==='admin'?'Admin':'View only'}</td><td>${u.active?'Active':'Inactive'}</td><td><button class="btn btn-outline btn-small" data-toggle-user="${esc(u.username)}">${u.active?'Deactivate':'Activate'}</button></td></tr>`).join('')+'</tbody></table>';
+ $('auditRows').innerHTML=m.audit.slice(0,250).map(a=>`<tr><td>${esc(new Date(a.at).toLocaleString())}</td><td>${esc(a.user)}</td><td>${esc(a.company)}</td><td>${esc(a.action)}</td></tr>`).join('')||'<tr><td colspan="4">No activity recorded yet.</td></tr>';
+}
+$('companyForm').onsubmit=async e=>{e.preventDefault();if(!isSuperAdmin())return;const name=$('companyName').value.trim(),code=$('companyCode').value.trim().toUpperCase();if(!name||!code)return;if(meta().companies.some(c=>c.code.toLowerCase()===code.toLowerCase())){toast('Company code already exists');return}let logo='';const f=$('companyLogo').files[0];if(f){if(f.size>400000){toast('Logo must be under 400 KB');return}logo=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)})}const id='co_'+code.replace(/[^A-Z0-9_-]/g,'_')+'_'+Date.now().toString(36);meta().companies.push({id,name,code,active:true,logo});saveMeta();AUTH().audit(`Created company ${name}`);$('companyForm').reset();renderAdminConsole();toast('Company created')};
+$('userForm').onsubmit=e=>{e.preventDefault();if(!isSuperAdmin())return;const username=$('newUsername').value.trim(),password=$('newPassword').value,companyId=$('userCompany').value,role=$('newRole').value;if(meta().users.some(u=>u.username.toLowerCase()===username.toLowerCase())){toast('Username already exists');return}meta().users.push({username,password,role,companyId,active:true});saveMeta();AUTH().audit(`Created ${role} user ${username}`,meta().companies.find(c=>c.id===companyId)?.name);$('userForm').reset();renderAdminConsole();toast('Company user created')};
+document.addEventListener('click',async e=>{const open=e.target.closest('[data-open-company]');if(open){const id=open.dataset.openCompany;AUTH().setCompany(id);const c=meta().companies.find(x=>x.id===id);DB_NAME=id==='default'?'pfEcrAutomation':`pfEcrAutomation_${id}`;try{if(idb)idb.close();idb=null;db=emptyDB();await loadDB();reindex();applyFinancialYear();$('companyBadge').textContent=c.name;AUTH().audit(`Opened workspace: ${c.name}`,c.name);go('dashboard');toast('Company workspace opened')}catch(err){toast('Could not open company workspace')}}
+const tog=e.target.closest('[data-toggle-company]');if(tog){const c=meta().companies.find(x=>x.id===tog.dataset.toggleCompany);if(c){c.active=!c.active;saveMeta();AUTH().audit(`${c.active?'Activated':'Deactivated'} company ${c.name}`,c.name);renderAdminConsole()}}
+const tu=e.target.closest('[data-toggle-user]');if(tu){const u=meta().users.find(x=>x.username===tu.dataset.toggleUser);if(u){u.active=!u.active;saveMeta();AUTH().audit(`${u.active?'Activated':'Deactivated'} user ${u.username}`);renderAdminConsole()}}
+});
+$('downloadGlobalReport').onclick=async()=>{if(!isSuperAdmin())return;const month=$('globalReportMonth').value;if(!month){toast('Select a wage month');return}const all=[];for(const c of meta().companies){let name=c.id==='default'?'pfEcrAutomation':`pfEcrAutomation_${c.id}`;try{const req=indexedDB.open(name);const dbx=await new Promise((ok,no)=>{req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error);req.onupgradeneeded=()=>req.result.createObjectStore('kv')});const tx=dbx.transaction('kv','readonly'),s=tx.objectStore('kv');const filingReq=s.get('filing'),empReq=s.get('employees'),w1=s.get(`wages|${month}|Regular`),w2=s.get(`wages|${month}|Arrears`),w3=s.get(`wages|${month}|Supplement`);const vals=await Promise.all([filingReq,empReq,w1,w2,w3].map(r=>new Promise(ok=>{r.onsuccess=()=>ok(r.result)})));await new Promise(ok=>{tx.oncomplete=ok});const filing=vals[0]||{},emps=vals[1]||[],wages=[vals[2]||[],vals[3]||[],vals[4]||[]];for(const [i,t] of ['Regular','Arrears','Supplement'].entries()){const f=filing[`${month}|${t}`]||{status:'Draft'};all.push([c.name,c.code,month,t,f.status||'Draft',f.trrn||'',wages[i].length,emps.length,f.filingDate||'',f.paymentDate||'',f.challanAmount||''])}dbx.close()}catch(err){all.push([c.name,c.code,month,'','','',0,0,'','',''])}}downloadCSV(`All_Company_Filing_Report_${month}.csv`,[['Company','Company Code','Wage Month','Wage Type','Filing Status','TRRN','Wage Records','Employee Master Count','Filing Date','Payment Date','Challan Amount'],...all]);AUTH().audit(`Downloaded all-company filing report for ${month}`)};
+$('downloadAudit').onclick=()=>downloadCSV('PF_Audit_Log.csv',[['Date/time','User','Company','Activity'],...meta().audit.map(a=>[a.at,a.user,a.company,a.action])]);
+
 (async function start(){
   ["wageMonth","ecrMonth","reportMonth"].forEach(id=>$(id).value=monthNow());
-  try{await loadDB()}catch(e){toast("This browser is blocking local storage. Use a normal (non-private) window.");return}
-  reindex();refresh();document.body.dataset.ready="1";
+  try{
+    const au=AUTH()?.user;if(!au){toast('Please sign in');return;}
+    const co=AUTH().activeCompany;
+    if(au.role==='superadmin'&&!co){DB_NAME='pfEcrAutomation';}else if(co){DB_NAME=co.id==='default'?'pfEcrAutomation':`pfEcrAutomation_${co.id}`;}
+    await loadDB();
+  }catch(e){toast("This browser is blocking local storage. Use a normal (non-private) window.");return}
+  reindex();applyFinancialYear();if(AUTH()?.user?.role==='superadmin'){go("adminConsole");renderAdminConsole()}else{refresh()}document.body.dataset.ready="1";
+  if(!canEdit())document.querySelectorAll('#addEmployee,#bulkApply,#bulkDelete,#saveFiling,#saveSettings,#resetData,#masterFile,#wageFile,#importBackup,#selectAllFiltered,#markSuper').forEach(x=>{x.disabled=true;x.title='View-only access'});
+  // Record high-level activities in the local audit history.
+  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.id||['logoutBtn','downloadAudit'].includes(b.id))return;AUTH()?.audit(`Clicked ${b.textContent.trim()||b.id}`)});
   navigator.storage?.persist?.().catch(()=>{});
 })();

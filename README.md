@@ -95,3 +95,16 @@ Data is stored in the browser's IndexedDB and is not sent to a server. It exists
 - Use the Logout button in the top bar to end the browser session.
 
 **Important security limitation:** this is a temporary front-end demonstration login. The username and password are visible in the website source and can be bypassed by a technically capable person. It is not secure authentication and must not protect real UAN, salary, or other confidential employee data. The website still stores data locally in the current browser only; it does not synchronise between computers or provide long-term cloud backup.
+
+
+## Multi-company and role features (browser-only add-on)
+- Super Admin sign-in: username `superadmin`, password `PF@12345`.
+- The Super Admin can create multiple companies, assign a company code and optional logo, activate/deactivate companies, and open each company workspace.
+- Super Admin can create company users with either **Admin** (make changes and view) or **View only** (view and download) access.
+- Each company uses a separate browser IndexedDB database. Company users are restricted to their assigned company.
+- Super Admin can download an all-company filing-status report for a selected wage month, including wage-record counts, employee master counts, TRRN and challan details.
+- A local audit log records sign-ins and key user actions and can be downloaded as CSV.
+- Users select a financial year after sign-in; wage month selectors are limited to that financial year.
+
+### Important limitation of no-backend mode
+This implementation intentionally uses browser storage only. Login passwords, company lists, roles, permissions and audit data are stored in the browser and can be inspected or changed by a technically capable user. It is suitable only as a local prototype/demo with dummy data. It is **not secure multi-tenant isolation**: company data is separated by browser database name, but anyone with access to the same browser profile or developer tools may access it. Different computers/browsers do not share data. A secure client-facing product with enforceable access control, central backup and cross-device access cannot be achieved without a trusted backend/authentication service.
