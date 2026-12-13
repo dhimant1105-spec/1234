@@ -65,10 +65,10 @@ $("downloadMembers").onclick=()=>attempt(async()=>{const m=await api("GET",`/api
 /* ---------- Audit log ---------- */
 function auditQuery(){return new URLSearchParams({company:$("auditCompany").value,user:$("auditUser").value.trim(),from:$("auditFrom").value,to:$("auditTo").value}).toString()}
 function drawAudit(){const shown=paginate(auditRows,"audit",drawAudit);
-  $("auditRows").innerHTML=shown.map(x=>`<tr><td>${esc(stamp(x.at))}</td><td>${esc(x.company)}</td><td><b>${esc(x.username)}</b></td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td><td>${esc(x.ip)}</td></tr>`).join("");$("auditEmpty").hidden=auditRows.length>0}
+  $("auditRows").innerHTML=shown.map(x=>`<tr><td>${esc(stamp(x.at))}</td><td>${esc(x.company)}</td><td><b>${esc(x.username)}</b></td><td>${esc(x.action)}</td><td>${esc(x.detail)}</td></tr>`).join("");$("auditEmpty").hidden=auditRows.length>0}
 function renderAudit(){return attempt(async()=>{
   companies=await api("GET","/api/companies");const chosen=$("auditCompany").value;$("auditCompany").innerHTML=options(companies,"All companies");$("auditCompany").value=companies.some(c=>String(c.id)===chosen)?chosen:"";
   auditRows=await api("GET",`/api/audit?${auditQuery()}`);drawAudit()})}
 ["auditCompany","auditFrom","auditTo"].forEach(id=>$(id).onchange=()=>{pages.audit=1;renderAudit()});
 $("auditUser").oninput=debounce(()=>{pages.audit=1;renderAudit()});
-$("downloadAudit").onclick=()=>{if(!auditRows.length){toast("Nothing to download");return}downloadCSV("Audit_log.csv",[["Date and Time (IST)","Company","User","Role","Activity","Details","IP Address"],...auditRows.map(x=>[stamp(x.at),x.company,x.username,x.role,x.action,x.detail,x.ip])])};
+$("downloadAudit").onclick=()=>{if(!auditRows.length){toast("Nothing to download");return}downloadCSV("Audit_log.csv",[["Date and Time (IST)","Company","User","Role","Activity","Details"],...auditRows.map(x=>[stamp(x.at),x.company,x.username,x.role,x.action,x.detail])])};

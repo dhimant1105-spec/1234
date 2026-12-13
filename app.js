@@ -10,12 +10,8 @@ const isSuperAdmin=()=>me?.role==="super", canEdit=()=>!!me&&me.role!=="view";
 
 /* ---------- Server ---------- */
 async function api(method,url,body){
-  let res;
-  try{res=await fetch(url,{method,headers:{"Content-Type":"application/json","X-Requested-With":"pf"},body:body===undefined?undefined:JSON.stringify(body)})}
-  catch(e){throw new Error("Cannot reach the server. Check your internet connection.")}
-  const data=await res.json().catch(()=>({}));
-  if(!res.ok){if(res.status===401&&me)signedOut("Your session ended. Please sign in again.");throw Object.assign(new Error(data.error||"Request failed"),{status:res.status})}
-  return data;
+  try{return await localApi(method,url,body)}
+  catch(e){if(e.status===401&&me&&url!=="/api/login")signedOut("Please sign in again.");throw e}
 }
 const cUrl=path=>`/api/c/${company.id}/${path}`;
 function partsOf(d){const p=new Map([["employees",d.employees],["settings",d.settings],["masterRejected",d.masterRejected]]);Object.entries(d.wages).forEach(([m,o])=>Object.entries(o).forEach(([t,a])=>p.set(`wages|${m}|${t}`,a)));Object.entries(d.rejected).forEach(([k,a])=>p.set(`rejected|${k}`,a));return p}
