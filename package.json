@@ -1,0 +1,9 @@
+{
+  "name": "pf-automation",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Multi-company PF ECR and remittance website",
+  "main": "server.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node server.js", "test": "node --test test/api.test.js" }
+}

@@ -1,24 +1,62 @@
-# PF Automation & ECR Generator — Enhanced Edition
+# PF Automation & ECR Generator: Multi-company Edition
 
-A static, browser-only PF utility for GitHub Pages. No server, login, API key or build process is required.
+A PF ECR and remittance website for serving several client companies, with its own login and database. No Supabase and no third-party packages.
 
-## Features
-- Monthly wage upload types: **Regular**, **Arrears**, **Supplement**, with validation and exclusion CSV.
-- Employee master: add/edit individually, bulk update or remove, bulk CSV upload and download.
-- Date of birth and Superannuation (YES/NO) for each employee.
-- Superannuation check in the ECR Generator.
-- Reports: Return report, employee-wise, SBU-wise, TRRN-wise and superannuated employees.
-- Up to 50,000 employees and 50,000 rows per ECR.
-- Draft / Filed status per wage month and type; JSON backup export and import.
+## Important: GitHub Pages cannot run this version
+Logins and shared company data need a running server. **Keep the code in GitHub and run it on a server** (a cloud VM, or a Node hosting service connected to your GitHub repository). GitHub Pages only serves files.
 
-## Publish on GitHub Pages
-1. Extract this ZIP.
-2. Upload `index.html`, `styles.css`, `app.js`, and `README.md` to the root of a GitHub repository.
-3. Open **Settings → Pages**.
-4. Choose **Deploy from a branch**, select `main` and `/ (root)`, then Save.
+## Before you replace the old website
+The old version keeps data inside each browser. **Open the old site and click Export backup first.** After setting up this version, open the company and click **Import backup**.
 
-## Updating an existing site
-Replace `index.html`, `styles.css`, `app.js` and `README.md` in the repository. Export a backup from the old version first. Data saved by the previous version is moved into the new storage automatically on first load when the site address is unchanged. Hard-refresh (Ctrl+F5) after publishing.
+## Run it on your own computer (to try it)
+1. Install Node.js 22.13 or newer from nodejs.org.
+2. In this folder run `node server.js`.
+3. Open http://localhost:3000 and sign in as the super admin. You will be asked to set your own password.
+
+## Publish
+1. Upload **the contents of this folder** to a GitHub repository (a private repository is recommended). Never upload the `data` folder.
+2. On your server or hosting service use this repository, with:
+   - Node.js 22.13 or newer
+   - Start command `node server.js` (no build step, nothing to install)
+   - A **persistent disk**, with the environment variable `DATA_DIR` set to a folder on it. Without this, all data is lost on restart or redeploy.
+   - **HTTPS**. Behind the host's HTTPS proxy, set `TRUST_PROXY=1` (secure cookies and real IP addresses in the audit log).
+3. Sign in and change the super admin password immediately.
+
+A `Dockerfile` is included for hosts that use containers (mount the persistent disk at `/data`).
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `PORT` | Port to listen on | 3000 |
+| `DATA_DIR` | Where the database is kept | `./data` |
+| `TRUST_PROXY` | `1` when behind an HTTPS proxy | off |
+| `SUPERADMIN_USER`, `SUPERADMIN_PASSWORD` | Used only when the database is first created | `superadmin`, the temporary password given to you |
+
+## Who can do what
+| Action | Super admin | Company admin | Company view |
+|---|---|---|---|
+| Create and de-activate companies and users, reset passwords | Yes | No | No |
+| Filed ECR report for all companies, audit log | Yes | No | No |
+| Upload, edit, file, import backup, reset data | Yes | Own company | No |
+| View and download | Yes | Own company | Own company |
+
+## First steps as super admin
+1. **Companies → Add company**: name, establishment code, logo.
+2. **Users & Rights → Add user**: choose the company and Admin or View rights. Give the username and temporary password to the user.
+3. Users sign in, set their own password and choose the **financial year** (April to March).
+
+## Filing
+- Filed needs filing date, payment date and TRRN.
+- When marked Filed the ECR is frozen as filed, and wages for that month and type are locked. Set it to Draft to correct them.
+- **Filed ECR Report** (super admin): status, member count and total for every company by wage month, with status CSV, member-wise CSV and each filed ECR file.
+
+## Security and upkeep
+- Passwords are stored only as salted scrypt hashes. Five wrong attempts lock that sign-in for 15 minutes. Sessions end after 60 minutes idle or 8 hours.
+- The audit log records sign-ins, failed sign-ins, changes and downloads. Downloads are reported by the browser, so treat those entries as a record of normal use, not proof.
+- **Back up regularly:** stop the server and copy the whole `data` folder.
+- Forgotten super admin password: run `node reset-superadmin.js` on the server (with the same `DATA_DIR`).
+- Test after changes: `npm test`.
+- This holds employee personal data for your clients. Have the hosting and security reviewed before going live.
+- This tool prepares files; it does not file with EPFO. Verify all outputs before submission.
 
 ## Employee master CSV
 ```csv
@@ -75,15 +113,3 @@ All calculations are rounded to the nearest whole rupee per employee.
 
 Defaults: MPF 12%, EPS 8.33%, admin 0.5%, EDLI 0.5%, EPS ceiling ₹15,000 and EDLI ceiling ₹15,000. Confirm the rates and ceilings applicable to your establishment before use.
 
-## Filing and reports
-Filing status is stored separately by month and type. When status is Filed, date of filing, date of payment and TRRN are mandatory. Challan amount is optional. Reports include:
-- Employee-wise contribution and charge total.
-- SBU-wise employee count and calculated remittance total.
-- TRRN-wise challan summary for Filed records with a TRRN.
-- Return report: employee count, Employee EPF, Employer EPF, EPS, admin, EDLI and total for each type and combined. Employees present in more than one type are counted once in the combined row.
-- Report download selector for the selected month and wage type filter.
-
-Employee and SBU remittance totals are calculated from contribution and charge amounts. TRRN summary uses the entered challan amount when present; otherwise it uses the calculated total for that filed month/type.
-
-## Data storage and limitations
-Data is stored in the browser's IndexedDB and is not sent to a server. It exists only in that browser on that device: export backups regularly. Clearing site data removes it. Do not edit in two tabs at once. This tool prepares local files; it does not file with EPFO. Verify all outputs before submission.
