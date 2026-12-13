@@ -428,4 +428,4 @@ const server = http.createServer((req, res) => handle(req, res).catch(e => {
   if (!(e instanceof HttpError)) console.error(e);
   if (!res.headersSent) send(req, res, e.status || 500, { error: e instanceof HttpError ? e.message : "Server error" });
 }));
-server.listen(PORT, () => console.log(`PF Automation running on http://localhost:${server.address().port}`));
+server.listen(PORT, process.env.HOST || undefined, () => console.log(`PF Automation running on http://localhost:${server.address().port}`));

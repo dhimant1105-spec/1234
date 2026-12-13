@@ -2,6 +2,24 @@
 
 A PF ECR and remittance website for serving several client companies, with its own login and database. No Supabase and no third-party packages.
 
+## Work on your own PC now (Windows)
+1. Install Node.js 22.13 or newer from nodejs.org (one time).
+2. Extract the zip, then double-click `start-windows.bat`. The website opens in your browser.
+3. Sign in and work. Keep the black window open; close it when you finish.
+
+Everything (companies, users, passwords, employees, filings, audit log) is saved in the `data` folder. Only this computer can open the site.
+
+**Back up:** close the black window and copy the `data` folder.
+
+## Later: move to the cloud with your data
+1. Close the black window on your PC.
+2. Set up the server as described under **Publish**.
+3. With the cloud server stopped, copy your whole `data` folder into its `DATA_DIR` folder, then start it.
+4. Give clients the website link. They sign in with the same usernames and passwords.
+
+After moving, work only on the website. Changes made on your PC will not reach the cloud.
+**Never upload the `data` folder to GitHub.**
+
 ## Important: GitHub Pages cannot run this version
 Logins and shared company data need a running server. **Keep the code in GitHub and run it on a server** (a cloud VM, or a Node hosting service connected to your GitHub repository). GitHub Pages only serves files.
 
