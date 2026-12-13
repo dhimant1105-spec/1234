@@ -1,135 +1,97 @@
-# PF Automation & ECR Generator — Multi-Company Pro (v2.0)
+# PF Automation & ECR Generator — Enhanced Edition
 
-A full-stack PF statutory workspace with a direct website login, PostgreSQL-backed storage, company separation, role-based access, audit logs, employee and wage management, ECR export and filing reports.
+A static, browser-only PF utility for GitHub Pages. No server, login, API key or build process is required.
 
-## Important deployment note
+## Features
+- Monthly wage upload types: **Regular**, **Arrears**, **Supplement**, with validation and exclusion CSV.
+- Employee master: add/edit individually, bulk update or remove, bulk CSV upload and download.
+- Date of birth and Superannuation (YES/NO) for each employee.
+- Superannuation check in the ECR Generator.
+- Reports: Return report, employee-wise, SBU-wise, TRRN-wise and superannuated employees.
+- Up to 50,000 employees and 50,000 rows per ECR.
+- Draft / Filed status per wage month and type; JSON backup export and import.
 
-This is **not a GitHub Pages-only website**. GitHub Pages hosts static files and cannot run the secure Node.js backend or PostgreSQL database required for login, company isolation and long-term cloud storage. Publish this repository to GitHub as the source code, then deploy the Node.js application to a server/hosting provider and connect it to a persistent PostgreSQL database. Do not put `.env` or passwords in GitHub.
+## Publish on GitHub Pages
+1. Extract this ZIP.
+2. Upload `index.html`, `styles.css`, `app.js`, and `README.md` to the root of a GitHub repository.
+3. Open **Settings → Pages**.
+4. Choose **Deploy from a branch**, select `main` and `/ (root)`, then Save.
 
-## Features included
+## Updating an existing site
+Replace `index.html`, `styles.css`, `app.js` and `README.md` in the repository. Export a backup from the old version first. Data saved by the previous version is moved into the new storage automatically on first load when the site address is unchanged. Hard-refresh (Ctrl+F5) after publishing.
 
-### Super Admin
-- Direct login at your own website URL (no Supabase authentication).
-- Create multiple client companies with unique company codes.
-- Activate or deactivate company workspaces.
-- Capture registered/legal name, EPF establishment ID, address and contact details; upload a company logo (PNG/JPG/WebP, maximum 2 MB).
-- Create company logins and assign Admin or View-only roles.
-- Enable/disable company users and reset their passwords.
-- Select a company workspace and inspect company filing reports.
-- View audit logs across companies.
-
-### Company workspace
-- Separate employee, wage, settings, filing and report data per company in PostgreSQL.
-- Company users cannot access another company's data.
-- Company Admin can be given edit permission; View-only users can review but cannot save changes.
-- Financial year selection is available from the top bar after login and is saved per user.
-- Employee master: add employees individually or upload CSV; includes employee code, name, UAN, SBU and pension membership.
-- Monthly wage upload: Regular, Arrears and Supplement categories.
-- Wage validation and rejected-row CSV export.
-- Configurable MPF, EPS, admin and EDLI rates and wage ceilings.
-- ECR text generation, filing status, filing date, payment date, TRRN and challan amount.
-- Employee-wise remittance and SBU-wise reports; CSV export.
-- Company workspace JSON backup and restore.
-- Audit events for login/logout, company selection, company/user management, password resets, financial-year selection and workspace updates.
-
-## First-time setup (local computer)
-
-Requirements: Node.js 20+ and PostgreSQL 14+.
-
-1. Create a PostgreSQL database named `pf_automation`.
-2. Extract this ZIP into a folder.
-3. Copy `.env.example` to a new file named `.env`.
-4. Edit `.env` and set `DATABASE_URL` to your PostgreSQL connection string.
-5. Change `SESSION_SECRET` to a long random secret (at least 32 characters). For a local PostgreSQL server, update `DATABASE_URL` to match the database user/password you created.
-6. Set a strong `BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters). The starter value in `.env.example` is only for initial local testing; replace it before exposing the site publicly.
-7. Open a terminal in this folder and run:
-
-   ```bash
-   npm install
-   npm start
-   ```
-
-8. Open `http://localhost:3000`.
-9. Sign in with the bootstrap credentials you set in `.env`:
-   - Username: `admin` (unless you changed `BOOTSTRAP_ADMIN_USERNAME`)
-   - Password: the value of `BOOTSTRAP_ADMIN_PASSWORD`
-10. Change the password immediately using **Change password**.
-11. Create your first company, open its workspace, then create company users.
-
-The initial Super Admin is created only when the database has no Super Admin account. Later restarts do not reset its password.
-
-## Docker setup
-
-A `docker-compose.yml` is included for a simple local server + PostgreSQL setup. Copy `.env.example` to `.env`, change the secrets, and run:
-
-```bash
-docker compose up -d --build
-```
-
-Open `http://localhost:3000`. PostgreSQL data is stored in the named Docker volume `pf_pgdata`, so it survives container restarts. Keep separate off-site backups as well.
-
-## Deploying from GitHub
-
-1. Create a private GitHub repository for this application.
-2. Upload the extracted project files. Do **not** upload `.env`, database dumps or customer data.
-3. Connect the repository to a Node.js hosting service or deploy it on your own VPS using Docker.
-4. Provision a persistent PostgreSQL database and configure `DATABASE_URL` in the host's environment variables. For managed PostgreSQL providers that require TLS, set `DATABASE_SSL=true`.
-5. Configure `SESSION_SECRET`, `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD`, `NODE_ENV=production` and `PORT` in the host's secret/environment settings.
-6. Enable HTTPS. In production the session cookie is marked Secure and the app expects HTTPS.
-7. Make a database backup before each major upgrade and schedule regular automated PostgreSQL backups.
-
-GitHub Pages alone will not run this application. The GitHub repository is the code source; the Node.js host and PostgreSQL service run the actual website and store the data.
-
-## CSV formats
-
-Employee master:
-
+## Employee master CSV
 ```csv
-employee_code,employee_name,uan,sbu,pension_member
-EMP001,Ramesh Kumar,100123456789,Ahmedabad,Yes
+employee_code,employee_name,uan,sbu,date_of_birth,pension_member,superannuation
+EMP001,Ramesh Kumar,100123456789,Ahmedabad,15-06-1985,Yes,No
 ```
+Date of birth: `DD-MM-YYYY`, `DD/MM/YYYY`, `DD-Mon-YYYY` or `YYYY-MM-DD` (day before month). Re-uploading an existing employee code updates that employee; blank or missing columns keep the current value. Rejected rows (invalid date, duplicate UAN, UAN in scientific notation) can be downloaded.
 
-Regular / Supplement:
+## Superannuation rule
+- An employee has reached 58 for a wage month if the 58th birthday is on or before the last day of that month (that is, before the following month, when the ECR is filed).
+- **Superannuation = YES** and age reached: EPS wages and EPS are zero, the pension amount goes to employer EPF (CPF), and reports show the remark `Superannuated`. The fixed ECR text format has no remarks field.
+- **Superannuation = YES** with no date of birth: treated as superannuated.
+- **Superannuation = YES** but not yet 58 in that wage month: pension is calculated and a warning is shown. This keeps earlier months unchanged.
+- **Superannuation = NO** but age reached: ECR download, copy and Filed status are blocked until corrected (one click marks them YES).
+- The whole birthday month is treated as superannuated; no day-wise split of EPS is made. Arrears use the month they are uploaded under. Confirm both treatments for your establishment.
 
+## Regular / Supplement wage CSV
 ```csv
 employee_code,gross_wages,pf_wages,vpf,ncp_days,refund_advances
 EMP001,25000,15000,0,0,0
 ```
+Gross wages and PF wages must be non-negative. Gross wages must be greater than or equal to PF wages. VPF, NCP days and refund advances must also be non-negative. Invalid rows are excluded and can be downloaded in an exclusion CSV. Employee codes must exist in the master.
 
-Arrears:
+Regular and Supplement both use the standard 11-field ECR structure. They remain separate upload categories and have independent filing status.
 
+## Arrears wage CSV
 ```csv
 employee_code,arrear_epf_wages,arrear_eps_wages,arrear_edli_wages
 EMP001,5000,5000,5000
 ```
+The screenshot labels the arrears layout as 9 fields, but its numbered column list and sample row contain **8 values**. This build follows the actual listed columns and sample row, in this order, separated by `#~#`:
+1. UAN
+2. Member Name
+3. Arrear EPF Wages
+4. Arrear EPS Wages
+5. Arrear EDLI Wages
+6. Arrear EPF Employee Share
+7. Arrear EPF Employer Share (arrear EPF share less EPS share)
+8. Arrear EPS Share
 
-## Calculation logic in this version
+Calculation follows the supplied example: employee arrear share = arrear EPF wages × configured MPF rate; EPS share = arrear EPS wages × configured EPS rate for pension members; employer EPF share = employee-share-rate calculation less EPS share. For non-pension members, EPS share is zero. The example values ₹5,000, ₹5,000, ₹5,000 at 12% / 8.33% produce employee share ₹600, EPS ₹417 and employer EPF ₹183.
 
-- MPF = PF wages × configured MPF rate.
-- Pension member: EPS wages are limited to the configured EPS ceiling; EPS = EPS wages × configured pension rate; employer CPF/EPF = MPF − EPS.
-- Non-pension member: employer CPF = PF wages × separately configured CPF rate (default 3.67%).
-- Employee contribution = MPF + VPF.
-- EDLI wages are limited to configured EDLI ceiling; EDLI = EDLI wages × EDLI rate.
-- Admin charges = PF wages × admin rate.
-- Per-employee amounts are rounded to the nearest whole rupee.
-- Arrears export follows the 8 values present in the supplied arrears example: UAN, name, arrear EPF wages, arrear EPS wages, arrear EDLI wages, employee arrear share, employer EPF share and EPS share. The source screenshot labels this as 9 fields, but lists and exemplifies only 8; a ninth field cannot be safely invented.
+If a separate ninth field is required, its name and calculation are not present in the supplied screenshot/example and will need to be specified before adding it.
+## Contribution calculations
+All calculations are rounded to the nearest whole rupee per employee.
+- MPF = PF wages × MPF rate (default 12%).
+- EPS wages = minimum of PF wages or EPS ceiling for pension members; zero for non-pension members.
+- EPS = EPS wages × EPS rate (default 8.33%) for pension members.
+- Employer EPF / CPF = MPF − EPS for pension members; full MPF for non-pension members.
+- Employee regular EPF contribution = MPF + VPF.
+- EDLI wages = minimum of PF wages or EDLI ceiling.
+- Admin charges = PF wages × configured admin rate.
+- EDLI charges = EDLI wages × configured EDLI rate.
 
-Default rates: MPF 12%, EPS 8.33%, non-pension CPF 3.67%, admin 0.5%, EDLI 0.5%, EPS ceiling ₹15,000 and EDLI ceiling ₹15,000. Confirm applicable statutory rates, ceilings, ECR file structure and establishment-specific rules before production filing. This software prepares files; it does not connect to EPFO or submit returns.
+Defaults: MPF 12%, EPS 8.33%, admin 0.5%, EDLI 0.5%, EPS ceiling ₹15,000 and EDLI ceiling ₹15,000. Confirm the rates and ceilings applicable to your establishment before use.
 
-## Security and operational notes
+## Filing and reports
+Filing status is stored separately by month and type. When status is Filed, date of filing, date of payment and TRRN are mandatory. Challan amount is optional. Reports include:
+- Employee-wise contribution and charge total.
+- SBU-wise employee count and calculated remittance total.
+- TRRN-wise challan summary for Filed records with a TRRN.
+- Return report: employee count, Employee EPF, Employer EPF, EPS, admin, EDLI and total for each type and combined. Employees present in more than one type are counted once in the combined row.
+- Report download selector for the selected month and wage type filter.
 
-- Passwords are hashed using bcrypt; sessions are stored in PostgreSQL.
-- Company access is enforced on the server, not only hidden in the browser.
-- Keep the repository private while it contains development configuration. Never commit `.env`.
-- Use a unique strong bootstrap password and session secret.
-- Configure HTTPS, least-privilege database access and regular encrypted off-site backups.
-- Uploaded logos are stored under `uploads/`; persist this directory on the host or use persistent object storage.
-- Before selling or using this for live client payroll, arrange independent security review, test with non-production data, and verify the current EPFO ECR specification and all statutory calculations.
+Employee and SBU remittance totals are calculated from contribution and charge amounts. TRRN summary uses the entered challan amount when present; otherwise it uses the calculated total for that filed month/type.
 
-## Project structure
+## Data storage and limitations
+Data is stored in the browser's IndexedDB and is not sent to a server. It exists only in that browser on that device: export backups regularly. Clearing site data removes it. Do not edit in two tabs at once. This tool prepares local files; it does not file with EPFO. Verify all outputs before submission.
 
-- `server.js` — Express API, authentication, company isolation, user management and audit.
-- `public/` — browser interface.
-- `db/schema.sql` — PostgreSQL tables.
-- `uploads/` — company logos (created automatically).
-- `.env.example` — environment variable template.
+
+## Demo sign-in added
+- Username: `admin`
+- Password: `PF@12345`
+- Use the Logout button in the top bar to end the browser session.
+
+**Important security limitation:** this is a temporary front-end demonstration login. The username and password are visible in the website source and can be bypassed by a technically capable person. It is not secure authentication and must not protect real UAN, salary, or other confidential employee data. The website still stores data locally in the current browser only; it does not synchronise between computers or provide long-term cloud backup.
