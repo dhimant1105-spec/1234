@@ -10,3 +10,6 @@ dialog{border:1px solid var(--line);border-radius:14px;padding:22px;width:min(56
 .alert{background:#fff8e8;border:1px solid #f3dfae;border-radius:9px;padding:12px 14px;font-size:12px;margin-bottom:12px}.alert.block{background:#fff1f0;border-color:#ffd0cc}.alert p{margin:5px 0 8px}
 tr.total td{background:#f3f6ff;font-weight:700}.report-filters{flex-wrap:wrap}
 @media(max-width:600px){.form-grid{grid-template-columns:1fr}}
+
+/* Multi-company local prototype */
+#companyContext{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
